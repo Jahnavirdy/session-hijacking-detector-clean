@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Session Hijacking Detector</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f7fb;
+            margin: 0;
+            padding: 0;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 700px;
+            margin: 40px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+        }
+
+        h1 {
+            text-align: center;
+            color: #1f3c88;
+            margin-bottom: 10px;
+        }
+
+        p.subtitle {
+            text-align: center;
+            color: #555;
+            margin-bottom: 30px;
+        }
+
+        .section {
+            margin-bottom: 25px;
+            padding: 20px;
+            border-radius: 10px;
+            background: #f9fbff;
+            border: 1px solid #e2e8f0;
+        }
+
+        h2 {
+            margin-top: 0;
+            color: #2c5282;
+            font-size: 22px;
+        }
+
+        label {
+            display: block;
+            margin-top: 12px;
+            margin-bottom: 6px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #cbd5e0;
+            border-radius: 8px;
+            font-size: 15px;
+            box-sizing: border-box;
+        }
+
+        button {
+            margin-top: 15px;
+            width: 100%;
+            padding: 12px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        .output-box {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 15px;
+            white-space: pre-line;
+            min-height: 70px;
+            border: 1px solid #cbd5e0;
+            background: #f8fafc;
+        }
+
+        .safe {
+            background: #ecfdf5;
+            border: 1px solid #10b981;
+            color: #065f46;
+        }
+
+        .danger {
+            background: #fef2f2;
+            border: 1px solid #ef4444;
+            color: #991b1b;
+        }
+
+        .info {
+            background: #eff6ff;
+            border: 1px solid #3b82f6;
+            color: #1e3a8a;
+        }
+
+        .small-note {
+            margin-top: 10px;
+            font-size: 13px;
+            color: #666;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            color: #777;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Session Hijacking Detector</h1>
+    <p class="subtitle">Detect suspicious session activity using IP monitoring and GeoIP analysis</p>
+
+    <div class="section">
+        <h2>Login</h2>
+        <label for="userId">User ID</label>
+        <input type="text" id="userId" placeholder="Enter user ID">
+
+        <button onclick="loginUser()">Login</button>
+        <p class="small-note">After login, the generated session ID will be filled automatically below.</p>
+    </div>
+
+    <div class="section">
+        <h2>Check Session</h2>
+        <label for="sessionId">Session ID</label>
+        <input type="text" id="sessionId" placeholder="Session ID will appear here after login">
+
+        <label for="ip">Current IP Address</label>
+        <input type="text" id="ip" placeholder="Enter IP like 127.0.0.1 or 8.8.8.8">
+
+        <button onclick="checkSession()">Check Session</button>
+    </div>
+
+    <div class="section">
+        <h2>Output</h2>
+        <div id="output" class="output-box info">Results will appear here...</div>
+    </div>
+
+    <div class="footer">
+        Built using Spring Boot + HTML + JavaScript
+    </div>
+</div>
+
+<script>
+    function setOutput(message, type) {
+        const output = document.getElementById("output");
+        output.innerText = message;
+        output.className = "output-box " + type;
+    }
+
+    function extractSessionId(text) {
+        const match = text.match(/Session ID:\s*([^\n]+)/);
+        return match ? match[1].trim() : "";
+    }
+
+    function loginUser() {
+        const userId = document.getElementById("userId").value.trim();
+
+        if (!userId) {
+            setOutput("Please enter a user ID.", "danger");
+            return;
+        }
+
+        fetch(`/session/login?userId=${encodeURIComponent(userId)}`)
+            .then(res => res.text())
+            .then(data => {
+                setOutput(data, "info");
+
+                const sessionId = extractSessionId(data);
+                if (sessionId) {
+                    localStorage.setItem("sessionId", sessionId);
+                    document.getElementById("sessionId").value = sessionId;
+                }
+            })
+            .catch(() => {
+                setOutput("Error while logging in.", "danger");
+            });
+    }
+
+    function checkSession() {
+        const savedSessionId = localStorage.getItem("sessionId");
+        const ip = document.getElementById("ip").value.trim();
+
+        if (!savedSessionId) {
+            setOutput("No session found. Please login first.", "danger");
+            return;
+        }
+
+        if (!ip) {
+            setOutput("Please enter IP address.", "danger");
+            return;
+        }
+
+        fetch(`/session/check?sessionId=${encodeURIComponent(savedSessionId)}&currentIp=${encodeURIComponent(ip)}`)
+            .then(res => res.text())
+            .then(data => {
+                document.getElementById("sessionId").value = savedSessionId;
+
+                if (data.toLowerCase().includes("safe")) {
+                    setOutput(data, "safe");
+                } else if (data.toLowerCase().includes("suspicious") || data.toLowerCase().includes("high_risk") || data.toLowerCase().includes("invalid")) {
+                    setOutput(data, "danger");
+                } else {
+                    setOutput(data, "info");
+                }
+            })
+            .catch(() => {
+                setOutput("Error while checking session.", "danger");
+            });
+    }
+
+    window.onload = function () {
+        const savedSessionId = localStorage.getItem("sessionId");
+        if (savedSessionId) {
+            document.getElementById("sessionId").value = savedSessionId;
+        }
+    };
+</script>
+
+</body>
+</html>
